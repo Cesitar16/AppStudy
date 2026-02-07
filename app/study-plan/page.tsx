@@ -7,8 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Sparkles, ArrowLeft, Loader2, Calendar, Target, BookOpen, Lightbulb } from 'lucide-react'
+import { Sparkles, ArrowLeft, Loader2, Calendar, Target, BookOpen, Lightbulb, Save } from 'lucide-react'
 import { Separator } from '@/components/ui/separator'
+import { useAuth } from '@/hooks/use-auth'
+import { xanoRequest } from '@/lib/xano/request'
 
 interface StudyPlan {
   title: string
@@ -33,11 +35,17 @@ export default function StudyPlanPage() {
   const [difficulty, setDifficulty] = useState('Intermediate')
   const [loading, setLoading] = useState(false)
   const [studyPlan, setStudyPlan] = useState<StudyPlan | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [savedPlanId, setSavedPlanId] = useState<number | null>(null)
+  const { token, user } = useAuth()
 
   const handleGenerate = async () => {
     if (!topic.trim()) return
 
     setLoading(true)
+    setSaveError(null)
+    setSavedPlanId(null)
     try {
       const response = await fetch('/api/generate-study-plan', {
         method: 'POST',
@@ -57,6 +65,64 @@ export default function StudyPlanPage() {
     }
   }
 
+  const buildWeeksPayload = (weeks: StudyPlan['weeks']) => {
+    return weeks.map((week) => {
+      const topics = week.topics.join(', ')
+      const activities = week.activities.join(', ')
+      return `Block ${week.week}: ${week.focus}. Topics: ${topics}. Activities: ${activities}.`
+    })
+  }
+
+  const buildResourcesPayload = (resources: StudyPlan['resources']) => {
+    return resources.map((resource) => {
+      return `${resource.type}: ${resource.title} - ${resource.description}`
+    })
+  }
+
+  const handleSavePlan = async () => {
+    if (!token || !studyPlan) return
+    const userId = typeof user?.id === 'number' ? user.id : null
+    if (!userId) {
+      setSaveError('Missing user id. Please re-login.')
+      return
+    }
+
+    setSaving(true)
+    setSaveError(null)
+    try {
+      const payload = {
+        user_id: userId,
+        title: studyPlan.title,
+        topic,
+        duration,
+        difficulty,
+        objectives: studyPlan.objectives,
+        weeks: buildWeeksPayload(studyPlan.weeks),
+        resources: buildResourcesPayload(studyPlan.resources),
+        tips: studyPlan.tips,
+        status: 'draft',
+      }
+
+      const result = await xanoRequest<Record<string, unknown>>(
+        'study',
+        'study_plan',
+        {
+          method: 'POST',
+          token,
+          body: payload,
+        }
+      )
+
+      const id = typeof result?.id === 'number' ? result.id : null
+      setSavedPlanId(id)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to save study plan'
+      setSaveError(message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -68,12 +134,24 @@ export default function StudyPlanPage() {
             </div>
             <span className="text-2xl font-bold text-foreground">StudySpark</span>
           </Link>
-          <Link href="/">
-            <Button variant="ghost" className="bg-transparent">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              {'Back to Home'}
-            </Button>
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link href="/dashboard">
+              <Button variant="ghost" className="bg-transparent">
+                {'Dashboard'}
+              </Button>
+            </Link>
+            <Link href="/account">
+              <Button variant="ghost" className="bg-transparent">
+                {'Account'}
+              </Button>
+            </Link>
+            <Link href="/">
+              <Button variant="ghost" className="bg-transparent">
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                {'Back to Home'}
+              </Button>
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -155,6 +233,45 @@ export default function StudyPlanPage() {
           {/* Results Section */}
           {studyPlan && (
             <div className="space-y-6">
+              <Card className="bg-card border-border">
+                <CardContent className="pt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="font-semibold">{'Save this study plan'}</div>
+                    <p className="text-sm text-muted-foreground">
+                      {token
+                        ? 'Store the plan in your Xano account.'
+                        : 'Login to save this plan.'}
+                    </p>
+                  </div>
+                  <Button
+                    onClick={handleSavePlan}
+                    disabled={!token || saving}
+                    className="sm:w-auto"
+                  >
+                    {saving ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        {'Saving...'}
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4 mr-2" />
+                        {'Save to account'}
+                      </>
+                    )}
+                  </Button>
+                </CardContent>
+                {(saveError || savedPlanId) && (
+                  <CardContent className="pt-0">
+                    {saveError && (
+                      <div className="text-sm text-destructive">{saveError}</div>
+                    )}
+                    {savedPlanId && (
+                      <div className="text-sm text-primary">{`Saved with ID ${savedPlanId}`}</div>
+                    )}
+                  </CardContent>
+                )}
+              </Card>
               {/* Title */}
               <Card className="bg-card border-border">
                 <CardHeader>

@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       )
     }
 
-    const { topic, numQuestions, difficulty } = await req.json()
+    const { topic, numQuestions, difficulty, studyPlanTitle, moduleFocus, extraContext } = await req.json()
 
     const { object } = await generateObject({
       model: google(modelId),
@@ -33,6 +33,9 @@ export async function POST(req: Request) {
       prompt: `Create ${numQuestions} multiple-choice quiz questions about "${topic}".
 
 Difficulty: ${difficulty}
+${studyPlanTitle ? `Study plan: ${studyPlanTitle}` : ''}
+${moduleFocus ? `Module focus: ${moduleFocus}` : ''}
+${extraContext ? `Additional context: ${extraContext}` : ''}
 
 Requirements:
 - Each question has exactly 4 options with 1 correct answer.

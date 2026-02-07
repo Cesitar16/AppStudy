@@ -22,6 +22,18 @@ export default function HomePage() {
             <Link href="/quiz">
               <Button variant="ghost" className="bg-transparent">Quiz Cards</Button>
             </Link>
+            <Link href="/dashboard">
+              <Button variant="ghost" className="bg-transparent">Dashboard</Button>
+            </Link>
+            <Link href="/account">
+              <Button variant="ghost" className="bg-transparent">Account</Button>
+            </Link>
+            <Link href="/login">
+              <Button variant="ghost" className="bg-transparent">Login</Button>
+            </Link>
+            <Link href="/signup">
+              <Button variant="ghost" className="bg-transparent">Sign Up</Button>
+            </Link>
           </nav>
         </div>
       </header>

@@ -1,0 +1,1 @@
+﻿# This project uses Node/Next.js. Keep this file empty unless you add Python services.
